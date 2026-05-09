@@ -1,0 +1,56 @@
+import sys
+import os
+
+BASE_DIR = os.path.dirname(__file__)
+if BASE_DIR not in sys.path:
+    sys.path.append(BASE_DIR)
+
+import FreeCAD as App
+from assembly import build
+
+
+
+def cut_screw_groove(inner_body):
+    doc = App.ActiveDocument
+
+    # === Parameters ===
+    groove_radius = 24.0          # mm
+    groove_width  = 3.4           # mm
+    groove_depth  = 2.2           # mm
+    pitch         = SCREW_PITCH
+    height        = INNER_WIDTH
+
+    # --- Helix ---
+    helix = doc.addObject("Part::Helix", "GrooveHelix")
+    helix.Pitch = pitch
+    helix.Height = height
+    helix.Radius = groove_radius
+    helix.Angle = 0
+    helix.LeftHanded = False
+
+    # --- Groove profile sketch ---
+    sketch = inner_body.newObject("Sketcher::SketchObject", "GrooveProfile")
+
+    w = groove_width / 2
+    d = groove_depth
+
+    sketch.addGeometry(Part.LineSegment(App.Vector(-w, 0, 0), App.Vector(w, 0, 0)))
+    sketch.addGeometry(Part.LineSegment(App.Vector(w, 0, 0), App.Vector(w, -d, 0)))
+    sketch.addGeometry(Part.LineSegment(App.Vector(w, -d, 0), App.Vector(-w, -d, 0)))
+    sketch.addGeometry(Part.LineSegment(App.Vector(-w, -d, 0), App.Vector(-w, 0, 0)))
+
+    sketch.addConstraint(Sketcher.Constraint('Coincident',0,2,1,1))
+    sketch.addConstraint(Sketcher.Constraint('Coincident',1,2,2,1))
+    sketch.addConstraint(Sketcher.Constraint('Coincident',2,2,3,1))
+    sketch.addConstraint(Sketcher.Constraint('Coincident',3,2,0,1))
+
+    # --- Subtractive Pipe ---
+    pipe = inner_body.newObject("PartDesign::SubtractivePipe", "GrooveCut")
+    pipe.Profile = sketch
+    pipe.Spine = helix
+    pipe.Frenet = True
+
+    return pipe
+doc = App.newDocument("RingJoint")
+build(doc)
+doc.recompute()
